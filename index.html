@@ -26,7 +26,6 @@
       background: linear-gradient(180deg, var(--red1) 0%, var(--red2) 45%, var(--red3) 100%);
     }
 
-    /* Canvas pháo hoa */
     canvas{
       position:fixed;
       inset:0;
@@ -35,7 +34,6 @@
       z-index:1;
     }
 
-    /* Lớp nền Tết (hoa văn nhẹ) */
     .bg{
       position:fixed;
       inset:0;
@@ -54,7 +52,6 @@
       mix-blend-mode: overlay;
     }
 
-    /* Nội dung chữ */
     .wrap{
       position:fixed;
       inset:0;
@@ -90,7 +87,7 @@
 
     .year{
       margin-top: 8px;
-      font-size: clamp(30px, 5vw, 62px);
+      font-size: clamp(22px, 5vw, 42px);
       font-weight: 900;
       color: rgba(255,255,255,0.92);
       text-shadow: 0 10px 30px rgba(0,0,0,0.35);
@@ -114,8 +111,6 @@
       margin-top:16px;
       display:flex;
       justify-content:center;
-      gap:10px;
-      flex-wrap:wrap;
     }
 
     button{
@@ -139,12 +134,6 @@
       background: linear-gradient(90deg, var(--gold2), var(--gold3));
       color:#2b0000;
       box-shadow: 0 18px 45px rgba(255, 183, 0, 0.25);
-    }
-
-    .btn-ghost{
-      background: rgba(255,255,255,0.10);
-      color:#fff;
-      border: 1px solid rgba(255,255,255,0.16);
     }
 
     .hint{
@@ -198,46 +187,84 @@
 
     function rand(min,max){ return Math.random()*(max-min)+min; }
 
+    // ===== TẠO SHAPE CON NGỰA BẰNG ĐIỂM (SILHOUETTE) =====
+    // Đây là bộ điểm (x,y) đơn giản mô phỏng con ngựa
+    // (dạng pixel art, để nổ pháo hoa ra hình ngựa)
+    const horsePoints = [
+      // đầu + cổ
+      [-22,-10],[-21,-13],[-19,-15],[-16,-16],[-13,-16],[-10,-15],[-8,-13],[-6,-11],
+      [-5,-8],[-6,-6],[-8,-4],[-10,-3],[-12,-2],[-14,-2],[-16,-3],
+      // thân
+      [-15,0],[-13,2],[-10,3],[-6,4],[-2,4],[2,4],[6,3],[10,2],[13,0],
+      [15,-2],[16,-5],[15,-8],[13,-10],[10,-11],[6,-11],[2,-10],[-2,-9],[-6,-8],[-10,-7],[-13,-6],
+      // chân trước
+      [-2,5],[-3,9],[-4,13],[-5,17],
+      [2,5],[3,9],[4,13],[5,17],
+      // chân sau
+      [10,4],[11,9],[12,13],[13,17],
+      [6,4],[7,9],[8,13],[9,17],
+      // đuôi
+      [16,-4],[18,-2],[20,0],[21,2],[20,4],[18,5]
+    ];
+
+    // Scale để hình ngựa lớn hơn
+    function getHorseParticles(x,y,hue){
+      const scale = rand(4.2, 5.6); // độ lớn ngựa
+      const list = [];
+
+      for(const pt of horsePoints){
+        const px = x + pt[0]*scale;
+        const py = y + pt[1]*scale;
+
+        // tạo particle bay từ tâm ra đúng vị trí
+        const dx = px - x;
+        const dy = py - y;
+
+        // tốc độ để bay ra hình ngựa
+        const speed = rand(0.9, 1.15);
+
+        list.push({
+          x, y,
+          vx: dx * 0.03 * speed,
+          vy: dy * 0.03 * speed,
+          g: 0.02,
+          drag: 0.96,
+          hue: hue + rand(-12, 12),
+          alpha: 1,
+          decay: rand(0.012, 0.02),
+          size: rand(1.6, 2.6)
+        });
+      }
+      return list;
+    }
+
     const rockets = [];
     const particles = [];
 
     function launch(x = rand(W*0.15, W*0.85), y = H){
       rockets.push({
         x, y,
-        vx: rand(-1.2, 1.2),
-        vy: rand(-11.5, -14.5),
+        vx: rand(-1.0, 1.0),
+        vy: rand(-11.0, -14.0),
         hue: rand(0, 360),
         explodeAt: rand(H*0.18, H*0.42)
       });
     }
 
-    function explode(x,y,hue){
-      const count = Math.floor(rand(55, 85));
-      for(let i=0;i<count;i++){
-        const a = rand(0, Math.PI*2);
-        const s = rand(2.3, 7.2);
-        particles.push({
-          x,y,
-          vx: Math.cos(a)*s,
-          vy: Math.sin(a)*s,
-          g: 0.08,
-          drag: 0.985,
-          hue: hue + rand(-25, 25),
-          alpha: 1,
-          decay: rand(0.012, 0.02),
-          size: rand(1.4, 2.6)
-        });
-      }
+    function explodeHorse(x,y,hue){
+      // mỗi lần nổ = 1 con ngựa
+      const horse = getHorseParticles(x,y,hue);
+      particles.push(...horse);
     }
 
     function tick(){
       requestAnimationFrame(tick);
 
-      // nền đỏ mờ để tạo vệt
+      // tạo vệt mờ
       ctx.fillStyle = "rgba(80, 0, 0, 0.22)";
       ctx.fillRect(0,0,W,H);
 
-      // auto pháo hoa
+      // auto phóng pháo
       if(Math.random() < 0.06) launch();
       if(Math.random() < 0.02) launch(rand(W*0.1, W*0.9), H);
 
@@ -254,12 +281,12 @@
         ctx.fill();
 
         if(r.y <= r.explodeAt || r.vy >= 0){
-          explode(r.x, r.y, r.hue);
+          explodeHorse(r.x, r.y, r.hue);
           rockets.splice(i,1);
         }
       }
 
-      // particles
+      // particles (ngựa)
       for(let i=particles.length-1;i>=0;i--){
         const p = particles[i];
         p.vx *= p.drag;
@@ -282,25 +309,29 @@
     }
     tick();
 
-    // chạm bắn pháo hoa
-    function boomAt(x,y){
-      explode(x,y, rand(0,360));
-      explode(x+rand(-25,25), y+rand(-20,20), rand(0,360));
-    }
-
-    window.addEventListener("pointerdown", (e)=> boomAt(e.clientX, e.clientY));
-
-    document.getElementById("btnBoom").addEventListener("click", ()=>{
-      boomAt(rand(W*0.25, W*0.75), rand(H*0.22, H*0.52));
+    // chạm màn hình => nổ ngựa
+    window.addEventListener("pointerdown", (e)=>{
+      explodeHorse(e.clientX, e.clientY, rand(0,360));
     });
 
     // Share
     document.getElementById("btnShare").addEventListener("click", async ()=>{
       const shareData = {
         title: "Chúc Mừng Năm Mới 2026 🎆",
-        text: "Chúc Năm Mới Vui Vẻ – Gặp Nhiều May Mắn – Đánh Đâu Thắng Đó 🎆",
+        text: "Chúc Năm Mới Vui Vẻ – Gặp Nhiều May Mắn – Đánh Đâu Thắng Đó 🎆🐴",
         url: location.href
       };
+
+      if(navigator.share){
+        try{ await navigator.share(shareData); } catch(e){}
+      }else{
+        try{
+          await navigator.clipboard.writeText(location.href);
+          alert("Máy bạn không hỗ trợ share trực tiếp. Mình đã copy link để bạn dán gửi nhé!");
+        }catch{
+          alert("Bạn copy link trên thanh địa chỉ để gửi nhé!");
+        }
+      }
     });
   </script>
 </body>
